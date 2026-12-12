@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b2e6b">
+<title>Banco de atletas</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<style>
+html,body{margin:0;height:100%;background:#0b2e6b;font:16px/1.45 "Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+iframe{position:fixed;inset:0;width:100%;height:100%;border:0;background:#f2f4f1}
+.aviso{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:28px;color:#fff;text-align:center}
+.aviso h1{margin:0;font:700 26px/1.15 Georgia,serif}.aviso p{margin:0;opacity:.92}
+.aviso button{align-self:center;border:0;border-radius:12px;background:#fff;color:#0b2e6b;font:700 17px/1 inherit;padding:14px 22px}
+.inst{position:fixed;left:12px;right:12px;bottom:12px;z-index:9;display:flex;gap:10px;align-items:center;background:#fff;color:#14231c;border-radius:14px;padding:10px 12px;box-shadow:0 8px 30px rgba(0,0,0,.3);font-size:14px}
+.inst b{flex:1}.inst button{border:0;border-radius:10px;padding:10px 14px;font:700 15px/1 inherit;background:#0b2e6b;color:#fff}.inst .x{background:none;color:#56645c}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="aviso" id="semCfg" hidden>
+ <h1>Banco de atletas</h1>
+ <p>Este aparelho ainda não está ligado à sua base. No computador, abra a extensão em <b>Configurações › Nuvem e celular</b>, copie o <b>link de configuração do app</b> e abra esse link aqui no celular, pelo Chrome.</p>
+</div>
+<iframe id="app" title="Banco de atletas" hidden allow="clipboard-read; clipboard-write"></iframe>
+<div class="inst" id="inst" hidden><b>Instale o app para receber links pelo “Compartilhar” do WhatsApp.</b><button id="btInst">Instalar</button><button class="x" id="btX" aria-label="Fechar">✕</button></div>
+<script>
+{
+  // 1) Configuração vinda do computador: #cfg=... (fica guardada só neste aparelho; nada disso vai para o GitHub)
+  const K = 'scoutCfg';
+  const m = location.hash.match(/#cfg=([A-Za-z0-9_-]+)/);
+  if (m) {
+    try {
+      const json = decodeURIComponent(escape(atob(m[1].replace(/-/g, '+').replace(/_/g, '/'))));
+      const c = JSON.parse(json);
+      if (/^https:\/\/script\.google(usercontent)?\.com\//.test(c.u) && c.k) localStorage.setItem(K, JSON.stringify({ u: c.u, k: c.k, cor: c.cor || '' }));
+    } catch (e) { /* link de configuração inválido */ }
+    history.replaceState(null, '', location.pathname + location.search);
+  }
+  let cfg = null; try { cfg = JSON.parse(localStorage.getItem(K) || 'null'); } catch (e) {}
+  if (cfg && /^#[0-9a-f]{6}$/i.test(cfg.cor || '')) { document.body.style.background = cfg.cor; document.querySelector('meta[name=theme-color]').content = cfg.cor; }
+
+  // 2) Link recebido pelo "Compartilhar" (WhatsApp manda o texto da mensagem com o link)
+  const q = new URLSearchParams(location.search);
+  const recebido = [q.get('title'), q.get('text'), q.get('url')].filter(Boolean).join(' ').trim();
+
+  if (!cfg) document.getElementById('semCfg').hidden = false;
+  else {
+    const f = document.getElementById('app');
+    f.src = cfg.u + (cfg.u.includes('?') ? '&' : '?') + 'chave=' + encodeURIComponent(cfg.k) + (recebido ? '&link=' + encodeURIComponent(recebido) : '');
+    f.hidden = false;
+    if (recebido) history.replaceState(null, '', location.pathname);   // não reabre o mesmo link depois
+  }
+
+  // 3) Instalação (necessária para aparecer no menu Compartilhar do Android)
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  let evt = null;
+  const standalone = matchMedia('(display-mode: standalone)').matches;
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); evt = e; if (!standalone && cfg) document.getElementById('inst').hidden = false; });
+  document.getElementById('btInst').onclick = async () => { if (!evt) return; evt.prompt(); await evt.userChoice.catch(() => {}); evt = null; document.getElementById('inst').hidden = true; };
+  document.getElementById('btX').onclick = () => { document.getElementById('inst').hidden = true; };
+}
+</script>
+</body>
+</html>
